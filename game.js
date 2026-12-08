@@ -766,7 +766,23 @@ const SYNTH = {
   // 상점에서 샀을 때
   buy: (c) => { notes(c, [784, 988, 1175, 1568], 0.07, { type: "square", vol: 0.05 }); },
   // 아침 8:25 알림 "딩동댕동" 두 번
-  alarm: (c) => [0, 1.5].forEach((at) => [1047, 784, 880, 523].forEach((fq, i) => tone(c, at + i * 0.32, fq, 0.6, { type: "triangle", vol: 0.22 }))),
+  // v0.40.0: 아침 알림 — 경쾌한 멜로디 (약 6초, ALARM_MS)
+  alarm: (c) => {
+    const b = 0.16; // 한 박(8분음표) 길이(초)
+    const N = { C4: 262, F4: 349, G4: 392, C5: 523, D5: 587, E5: 659, G5: 784, A5: 880, B5: 988, C6: 1047, D6: 1175, E6: 1319 };
+    // [음, 시작 박, 길이 박]
+    const tune = [["G4", 0, 1], ["C5", 1, 1], ["E5", 2, 1], ["G5", 3, 1], ["E5", 4, 1], ["G5", 5, 1], ["C6", 6, 2],
+      ["A5", 8, 1], ["G5", 9, 1], ["E5", 10, 1], ["C5", 11, 1], ["D5", 12, 1], ["E5", 13, 1], ["C5", 14, 2],
+      ["G4", 16, 1], ["C5", 17, 1], ["E5", 18, 1], ["G5", 19, 1], ["A5", 20, 1], ["B5", 21, 1], ["C6", 22, 2],
+      ["E6", 24, 1], ["D6", 25, 1], ["C6", 26, 1], ["G5", 27, 1], ["E5", 28, 1], ["G5", 29, 1], ["C6", 30, 3]];
+    const bass = [["C4", 0], ["C4", 4], ["F4", 8], ["G4", 12], ["C4", 16], ["F4", 20], ["G4", 24], ["C4", 28]];
+    for (const [n, at, len] of tune) {
+      tone(c, at * b, N[n], len * b * 1.3, { type: "square", vol: 0.06 });
+      tone(c, at * b, N[n], len * b * 1.5, { type: "triangle", vol: 0.13 });
+    }
+    for (const [n, at] of bass) tone(c, at * b, N[n] / 2, b * 3.5, { type: "triangle", vol: 0.16 });
+    [2093, 2637, 3136].forEach((fq, i) => tone(c, (33 + i * 0.6) * b, fq, 0.3, { vol: 0.05 })); // 끝에 반짝
+  },
 };
 
 // 칙 소리: 높은 음역만 남긴 짧은 잡음
@@ -1835,6 +1851,45 @@ const WORDS = [
   ["you", "👉", "너 (대명사)"], ["they", "👉", "그들 (대명사)"], ["them", "👉", "그들을 (대명사)"], ["my", "👉", "나의 (대명사)"],
   ["your", "👉", "너의 (대명사)"], ["his", "👉", "그의 (대명사)"], ["her", "👉", "그녀의 (대명사)"], ["our", "👉", "우리의 (대명사)"],
   ["their", "👉", "그들의 (대명사)"],
+  // v0.39.0: 단어 늘리기 (동물 · 음식 · 자연 · 집과 학교 · 몸 · 가족 · 탈것 · 숫자 · 색깔 · 움직임 · 느낌)
+  ["frog", "🐸", "개구리"], ["duck", "🦆", "오리"], ["fox", "🦊", "여우"], ["bear", "🐻", "곰"],
+  ["lion", "🦁", "사자"], ["mouse", "🐭", "쥐"], ["goat", "🐐", "염소"], ["owl", "🦉", "부엉이"],
+  ["bee", "🐝", "벌"], ["crab", "🦀", "게"], ["fish", "🐟", "물고기"], ["bird", "🐦", "새"],
+  ["puppy", "🐶", "강아지"], ["kitten", "🐱", "새끼 고양이"], ["penguin", "🐧", "펭귄"], ["octopus", "🐙", "문어"],
+  ["dolphin", "🐬", "돌고래"], ["giraffe", "🦒", "기린"], ["koala", "🐨", "코알라"], ["ladybug", "🐞", "무당벌레"],
+  ["lizard", "🦎", "도마뱀"], ["gecko", "🦎", "게코 (도마뱀 종류)"], ["pig", "🐷", "돼지"], ["cow", "🐮", "소"],
+  ["bread", "🍞", "빵"], ["milk", "🥛", "우유"], ["egg", "🥚", "달걀"], ["rice", "🍚", "밥"],
+  ["soup", "🍲", "수프"], ["cake", "🍰", "케이크"], ["cookie", "🍪", "쿠키"], ["banana", "🍌", "바나나"],
+  ["peach", "🍑", "복숭아"], ["orange", "🍊", "오렌지"], ["corn", "🌽", "옥수수"], ["potato", "🥔", "감자"],
+  ["tomato", "🍅", "토마토"], ["noodle", "🍜", "국수"], ["juice", "🧃", "주스"], ["honey", "🍯", "꿀"],
+  ["butter", "🧈", "버터"], ["donut", "🍩", "도넛"], ["strawberry", "🍓", "딸기"], ["salad", "🥗", "샐러드"],
+  ["rain", "🌧️", "비"], ["snow", "❄️", "눈 (날씨)"], ["wind", "🌬️", "바람"], ["moon", "🌙", "달"],
+  ["star", "⭐", "별"], ["sun", "☀️", "해"], ["tree", "🌳", "나무"], ["leaf", "🍃", "나뭇잎"],
+  ["river", "🏞️", "강"], ["rainbow", "🌈", "무지개"], ["forest", "🌲", "숲"], ["stone", "🪨", "돌"],
+  ["fire", "🔥", "불"], ["water", "💧", "물"], ["sea", "🌊", "바다"], ["mountain", "⛰️", "산"],
+  ["book", "📚", "책"], ["school", "🏫", "학교"], ["teacher", "🧑‍🏫", "선생님"], ["paper", "📄", "종이"],
+  ["ruler", "📏", "자"], ["bag", "🎒", "가방"], ["door", "🚪", "문"], ["window", "🪟", "창문"],
+  ["bed", "🛏️", "침대"], ["key", "🔑", "열쇠"], ["cup", "☕", "컵"], ["spoon", "🥄", "숟가락"],
+  ["plate", "🍽️", "접시"], ["phone", "📱", "전화기"], ["house", "🏠", "집"], ["toy", "🧸", "장난감"],
+  ["ball", "🏐", "공"], ["kite", "🪁", "연"], ["gift", "🎁", "선물"], ["balloon", "🎈", "풍선"],
+  ["music", "🎵", "음악"], ["piano", "🎹", "피아노"], ["drum", "🥁", "북"], ["umbrella", "☂️", "우산"],
+  ["hand", "✋", "손"], ["foot", "🦶", "발"], ["nose", "👃", "코"], ["ear", "👂", "귀"],
+  ["eye", "👁️", "눈 (얼굴)"], ["mouth", "👄", "입"], ["hair", "💇", "머리카락"], ["head", "🙆", "머리"],
+  ["mom", "👩", "엄마"], ["dad", "👨", "아빠"], ["baby", "👶", "아기"], ["family", "👪", "가족"],
+  ["friend", "🧑‍🤝‍🧑", "친구"], ["brother", "👦", "남자 형제 (형·오빠·동생)"], ["sister", "👧", "여자 형제 (누나·언니·동생)"],
+  ["bus", "🚌", "버스"], ["car", "🚗", "자동차"], ["ship", "🚢", "배 (타는 것)"], ["bike", "🚲", "자전거"],
+  ["plane", "✈️", "비행기"], ["taxi", "🚕", "택시"],
+  ["one", "1️⃣", "하나(1)"], ["two", "2️⃣", "둘(2)"], ["four", "4️⃣", "넷(4)"], ["five", "5️⃣", "다섯(5)"],
+  ["six", "6️⃣", "여섯(6)"], ["eight", "8️⃣", "여덟(8)"], ["nine", "9️⃣", "아홉(9)"], ["ten", "🔟", "열(10)"],
+  ["red", "🔴", "빨간색"], ["blue", "🔵", "파란색"], ["yellow", "🟡", "노란색"], ["pink", "💗", "분홍색"],
+  ["brown", "🟤", "갈색"],
+  ["run", "🏃", "달리다"], ["jump", "🤸", "점프하다"], ["swim", "🏊", "수영하다"], ["read", "📖", "읽다"],
+  ["write", "✍️", "쓰다"], ["sing", "🎤", "노래하다"], ["dance", "💃", "춤추다"], ["eat", "😋", "먹다"],
+  ["drink", "🥤", "마시다"], ["play", "🎮", "놀다"], ["cook", "🍳", "요리하다"], ["wash", "🧼", "씻다"],
+  ["walk", "🚶", "걷다"], ["cry", "😭", "울다"], ["open", "📂", "열다"], ["clean", "🧹", "청소하다"],
+  ["happy", "😄", "행복한"], ["sad", "😢", "슬픈"], ["big", "🐘", "큰"], ["small", "🐜", "작은"],
+  ["hot", "🥵", "뜨거운·더운"], ["cold", "🥶", "차가운·추운"], ["fast", "🐆", "빠른"], ["slow", "🦥", "느린"],
+  ["hungry", "🤤", "배고픈"], ["sleepy", "🥱", "졸린"], ["angry", "😠", "화난"], ["funny", "🤣", "웃긴"],
 ];
 let sp = null; // { act, run, w: [단어, 그림, 뜻], input, tries: [쓴 철자...], locked }
 let spRecent = [];
@@ -2044,7 +2099,7 @@ const kidName = (k) => (state.kidNames || [])[KIDS.indexOf(k)] || KID_DEFAULT[KI
 const kidNames = () => KIDS.map(kidName);
 const MORNING_TASKS = [ // [id, 할 일, 아이콘]
   ["m1", "스스로 일어나기", "⏰"], ["m4", "영양제 챙겨먹기", "💊"], ["m6", "밥 잘먹기", "🍚"],
-  ["m7", "세수&이 닦기", "🪥"], ["m2", "옷 바르게 갈아입기", "👕"], ["m5", "학원가방 챙기기", "🎒"]];
+  ["m7", "세수&​이 닦기", "🪥"], ["m2", "옷 바르게 갈아입기", "👕"], ["m5", "학원가방 챙기기", "🎒"]];
 const kidIds = (k) => MORNING_TASKS.map(([id]) => `${k}_${id}`);
 const CHECKLIST = [
   { title: "🌅 아침", items: KIDS.flatMap((k) => MORNING_TASKS.map(([id, text, icon]) => [`${k}_${id}`, text, "", k, icon])) },
@@ -2098,6 +2153,7 @@ function renderCheck(msg) {
     const h = document.createElement("h3");
     h.textContent = g.title;
     col.appendChild(h);
+    if (g === CHECKLIST[0] && window.morningReady) { const r = morningResultText(); if (r) { const p = document.createElement("p"); p.className = "morning-result" + (state.morningOk ? " ok" : ""); p.textContent = r; col.appendChild(p); } }
     let kid = "", grid = null;
     for (const [id, text, note, who, icon] of g.items) {
       if (who && who !== kid) { kid = who; col.appendChild(kidHead(kidName(who))); grid = tileGrid(); col.appendChild(grid); }
@@ -2177,10 +2233,13 @@ const MORNING_ASK = 8 * 60 + 25, MORNING_DUE = 8 * 60 + 30, MORNING_COINS = 5;
 const MORNING_IDS = CHECKLIST[0].items.map((i) => i[0]);
 const AFTER_IDS = CHECKLIST[1].items.map((i) => i[0]);
 // 이름을 입력했으면 "지우야, 민준아, ..." 하고 부른다 (받침 있으면 아, 없으면 야). 안 했으면 "얘들아"
-const askText = () => {
+// v0.40.0: "지우야, 민준아, 아침 등교 준비는 잘했어? 우리 체크해보자!"
+const callKids = () => {
   const set = KIDS.map((k, i) => (state.kidNames || [])[i]).filter(Boolean);
-  return (set.length ? set.map((nm) => nm + josa(nm, "아", "야")).join(", ") : "얘들아") + ", 아침 등교 준비는 잘했니?";
+  return set.length ? set.map((nm) => nm + josa(nm, "아", "야")).join(", ") : "얘들아";
 };
+const askText = () => `${callKids()}, 아침 등교 준비는 잘했어? 우리 체크해보자!`;
+const ALARM_MS = 6000; // 알림 멜로디 길이 (끝나고 말한다)
 let morningAsked = "", morningShown = "", morningPreview = false;
 // 테스트: 주소에 ?alarm=23:45 를 붙이면 그 시각에 묻고 5분 뒤에 판정한다 (요일·이미 판정한 날 상관없이 한 번)
 const ALARM_TEST = (() => { const m = /^(\d{1,2}):(\d{2})$/.exec(params.get("alarm") || ""); return m ? +m[1] * 60 + +m[2] : null; })();
@@ -2215,7 +2274,7 @@ function speakKo(text) {
 function morningAlarm(text) {
   const c = audioCtx();
   if (c) SYNTH.alarm(c);
-  setTimeout(() => speakKo(text), c ? 2900 : 0);
+  setTimeout(() => speakKo(text), c ? ALARM_MS : 0);
 }
 $("morningReplay").addEventListener("click", () => morningAlarm(askText()));
 
@@ -2258,8 +2317,8 @@ function judgeMorning(live) {
     state.happy = clamp(state.happy + 20);
     earnCoins(MORNING_COINS * KIDS.length);
     sfx("yay");
-    text = `${whoSubj(kidNames())} 둘 다 아침 준비 최고! ${nm}${josa(nm, "이", "가")} 신났어요 🎒 학교 잘 다녀와요!`;
-    voice = `${kidNames().map(callName).join(", ")}, 둘 다 잘했어요! 학교 잘 다녀와요!`;
+    text = `${whoSubj(kidNames())} 둘 다 아침 준비 최고! ${nm}${josa(nm, "이", "가")} 신났어요 🎒 오늘 하루도 화이팅해! 💪`;
+    voice = `${callKids()}, 잘했어! 오늘 하루도 화이팅해!`;
   } else {
     state.sickDay = today();
     state.happy = clamp(state.happy - 20);
@@ -2273,6 +2332,13 @@ function judgeMorning(live) {
   if (live) speakKo(voice);
 }
 
+// Today CheckList 아침 칸 위에 보여 줄 오늘 아침 점검 결과
+function morningResultText() {
+  if (state.morningDay !== today()) return "";
+  if (state.morningOk) return `✅ ${hm(askMin() + 5)} 아침 점검 통과! 오늘 하루도 화이팅!`;
+  const missed = KIDS.filter((k) => kidLeft(k) > 0).map(kidName);
+  return `🤒 ${hm(askMin() + 5)} 아침 점검 때 다 못 했어요` + (missed.length ? ` (${missed.join(", ")})` : "");
+}
 function renderMorning() {
   checkToday();
   $("morningTitle").textContent = "🌅 " + askText();
