@@ -2173,7 +2173,11 @@ renderCheckBtn();
 const MORNING_ASK = 8 * 60 + 25, MORNING_DUE = 8 * 60 + 30, MORNING_COINS = 5;
 const MORNING_IDS = CHECKLIST[0].items.map((i) => i[0]);
 const AFTER_IDS = CHECKLIST[1].items.map((i) => i[0]);
-const MORNING_ASK_TEXT = "얘들아, 아침 등교 준비는 잘했니?";
+// 이름을 입력했으면 "지우야, 민준아, ..." 하고 부른다 (받침 있으면 아, 없으면 야). 안 했으면 "얘들아"
+const askText = () => {
+  const set = KIDS.map((k, i) => (state.kidNames || [])[i]).filter(Boolean);
+  return (set.length ? set.map((nm) => nm + josa(nm, "아", "야")).join(", ") : "얘들아") + ", 아침 등교 준비는 잘했니?";
+};
 let morningAsked = "", morningShown = "", morningPreview = false;
 // 테스트: 주소에 ?alarm=23:45 를 붙이면 그 시각에 묻고 5분 뒤에 판정한다 (요일·이미 판정한 날 상관없이 한 번)
 const ALARM_TEST = (() => { const m = /^(\d{1,2}):(\d{2})$/.exec(params.get("alarm") || ""); return m ? +m[1] * 60 + +m[2] : null; })();
@@ -2208,7 +2212,7 @@ function morningAlarm(text) {
   if (c) SYNTH.alarm(c);
   setTimeout(() => speakKo(text), c ? 2900 : 0);
 }
-$("morningReplay").addEventListener("click", () => morningAlarm(MORNING_ASK_TEXT));
+$("morningReplay").addEventListener("click", () => morningAlarm(askText()));
 
 function healIfAfterSchoolDone() {
   if (!sickNow() || !AFTER_IDS.every((id) => state.checks.includes(id))) return undefined;
@@ -2231,7 +2235,7 @@ function morningTick() {
     judgeMorning(m < dueMin() + 10);
     return;
   }
-  if (morningAsked !== today()) { morningAsked = today(); morningAlarm(MORNING_ASK_TEXT); }
+  if (morningAsked !== today()) { morningAsked = today(); morningAlarm(askText()); }
   // 다른 창(수학 미션 등)이 열려 있으면 닫힌 뒤에 띄운다
   if (morningShown !== today() && !busy) { morningShown = today(); openMorning(false); }
 }
@@ -2266,6 +2270,7 @@ function judgeMorning(live) {
 
 function renderMorning() {
   checkToday();
+  $("morningTitle").textContent = "🌅 " + askText();
   const box = $("morningList");
   box.innerHTML = "";
   for (const k of KIDS) { // 아이마다 한 칸씩 나란히
@@ -2811,7 +2816,7 @@ KIDS.forEach((k, i) => $("keyKid" + (i + 1)).addEventListener("input", (e) => {
 }));
 $("keyMorningTry").addEventListener("click", () => {
   closeKey();
-  morningAlarm(MORNING_ASK_TEXT);
+  morningAlarm(askText());
   openMorning(true);
 });
 $("keyHeal").addEventListener("click", () => {
