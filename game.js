@@ -151,7 +151,7 @@ function newState() {
            mathSkill: {}, mathWrong: [], treats: 0, spellWrong: [], checkDay: "", checks: [], checkDone: false, checkStreak: 0, checkLast: "",
            humidity: 45, shedPhase: "none", shedFor: "", shedWet: 0,
            stats: {}, decor: [], decorGot: [], decorSeen: [], coins: 0, upgrades: {},
-           friendLast: {},
+           friendLast: {}, morningDay: "", morningOk: false, sickDay: "", kidNames: ["", ""],
            gen: 1, history: [], morph: null, born: now, last: now };
 }
 
@@ -180,6 +180,7 @@ function fromSave(s) {
   // v0.36.0: 하루 한 번 → 친구마다 6시간 쿨타임 (friendLast: 모프 key → 마지막으로 놀러 온 시각)
   if (!st.friendLast || typeof st.friendLast !== "object" || Array.isArray(st.friendLast)) st.friendLast = {};
   delete st.friendDay; delete st.friendCalled;
+  if (!Array.isArray(st.kidNames)) st.kidNames = ["", ""];
   return st;
 }
 
@@ -259,7 +260,8 @@ const awayTime = (t = Date.now()) => {
   const weekday = d.getDay() >= 1 && d.getDay() <= 5 && !HOLIDAYS.has(ymd(d));
   return AWAY_HOURS.some(([a, b, only]) => m >= a && m < b && (only !== "weekday" || weekday));
 };
-const isCared = (t) => awayTime(t) || (!badTemp() && (stage().key === "egg" || (!thirsty() && careAvg() >= CARE_AVG)));
+// v0.37.0: 아침 등교 준비를 다 못 한 날은 아파서(시무룩) 학교 시간에도 자라지 않는다
+const isCared = (t) => !sickNow() && (awayTime(t) || (!badTemp() && (stage().key === "egg" || (!thirsty() && careAvg() >= CARE_AVG))));
 
 // 경과 시간(분)만큼 상태를 진행. 아이용이라 아무리 방치해도 죽지 않는다.
 // start: 진행을 시작하는 시각(ms). 5분 조각마다 그때가 비우는 시간인지 확인한다
@@ -336,6 +338,7 @@ function tick() {
   else if (online && state.poopCount > hadPoop) sfx("poop");
   else if (online && wasSleeping && !state.sleeping) sfx("wake");
   maybeShed();
+  if (window.morningReady) morningTick();
 }
 
 // 알에서 깨어났는데 모프가 아직 없으면 랜덤으로 정한다. 정해졌으면 true
@@ -399,7 +402,10 @@ const TALK = {
   sleepy: ["졸려요...", "하암~ 눈이 감겨요", "재워 주면 푹 잘게요 🌙", "꾸벅... 꾸벅..."],
   bored: ["심심해요", "같이 놀아요! ⚽", "심심해서 꼬리만 흔들고 있어요...", "짝 맞추기 하고 싶어요! 🃏", "숨바꼭질 할래요? 🙈"],
   poop: ["응가했어요! 치워주세요", "앗, 실수... 응가 치워 줘요 💩", "응가 했어요! 부끄러워요 🙈", "냄새나기 전에 치워 줄래요?"],
-  ok: ["괜찮아요", "그럭저럭 좋아요", "음~ 나쁘지 않아요", "조금만 더 챙겨 주면 최고일 것 같아요", "오늘은 보통이에요"],
+  // v0.37.0: 아침 등교 준비를 다 못 한 날
+  sick: ["아침 준비를 다 못 해서 기운이 없어요... 🤒", "시무룩... 오늘은 못 자랄 것 같아요", "방과후 할 일 3개를 다 하면 나을 것 같아요",
+    "콜록콜록... 내일 아침엔 꼭 같이 준비해요", "손 씻고 숙제 먼저 하면 힘이 날 것 같아요..."],
+  ok: ["괜찮아요","그럭저럭 좋아요", "음~ 나쁘지 않아요", "조금만 더 챙겨 주면 최고일 것 같아요", "오늘은 보통이에요"],
   happy: ["너무 좋아요!", "기분 최고예요! 🦎", "행복해요 💛", "오늘 최고의 하루예요!", "룰루랄라~ 🎵", "꼬리가 저절로 살랑살랑~",
     "여기가 세상에서 제일 좋아요", "고마워요! 잘 돌봐 줘서", "히히, 신나요!"],
   // 게코 상식 (기분이 좋을 때 가끔)
@@ -447,6 +453,7 @@ function situationLines() {
     else if (n > 0) out.push(`체크리스트 ${n}개 했어요! ${CHECK_IDS.length - n}개 남았어요`);
     else out.push("오늘 체크리스트 같이 해 볼까요? ✅");
     if (s >= 2) out.push(`🔥 체크리스트 ${s}일 연속! 내일도 해요`);
+    if (state.morningDay === today() && state.morningOk) out.push("아침 등교 준비 완벽했어요! 🎒", "아침에 준비 잘해서 기분 최고예요!");
   }
   const st = stage().key;
   if (st === "hatchling") out.push("나는 아기 게코예요! 쑥쑥 클게요", "아직 작지만 밥은 잘 먹어요!");
@@ -478,6 +485,7 @@ function idleLine(face) {
 function mood() {
   const z = tempZone(), t = (k) => pickLine(k, TALK[k]);
   if (state.sleeping) return { face: "sleep", text: z === "hot" ? t("sleepHot") : t("sleep") };
+  if (sickNow()) return { face: "sad", text: t("sick") };
   if (z === "cold") return { face: "sad", text: t("cold") };
   if (z === "hot") return { face: "sad", text: t("hot") };
   if (thirsty()) return { face: "sad", text: t("thirsty") };
@@ -627,7 +635,8 @@ function render() {
   const z = tempZone();
   const adult = !STAGES[STAGES.indexOf(st) + 1];
   // 학교·잠자는 시간에는 상태와 상관없이 저절로 자란다 (AWAY_HOURS)
-  $("growLabel").textContent = awayTime() ? (adult ? "알 낳을 준비 중 🥚 (저절로 자라는 시간)" : "저절로 쑥쑥 자라는 시간 🌙")
+  $("growLabel").textContent = sickNow() ? "아파서 못 자라요 🤒 방과후 할 일 3개를 하면 나아요"
+    : awayTime() ?(adult ? "알 낳을 준비 중 🥚 (저절로 자라는 시간)" : "저절로 쑥쑥 자라는 시간 🌙")
     : z === "cold" ? (st.key === "egg" ? "알이 추워요! 램프를 켜주세요" : "너무 추워서 못 자라요")
     : z === "hot" ? (st.key === "egg" ? "알이 너무 뜨거워요!" : "너무 더워서 못 자라요")
     : st.key === "egg" ? "알이 따뜻해지는 중"
@@ -644,6 +653,7 @@ function render() {
   // 쓰다듬는 동안은 행복한 얼굴 그림 위에 눈꺼풀을 덮는다
   renderPet(st, petting ? ["happy"] : action ? [action, m.face] : [m.face], petting || action ? "happy" : m.face);
   $("pet").classList.toggle("pale", shedding() && st.key !== "egg");
+  $("pet").classList.toggle("sick", sickNow() && st.key !== "egg");
   $("room").dataset.action = action || "";
   $("app").classList.toggle("busy", busy);
   $("lizard").classList.toggle("sleeping", state.sleeping);
@@ -752,6 +762,8 @@ const SYNTH = {
   coin: (c) => { tone(c, 0, 988, 0.08, { type: "square", vol: 0.06 }); tone(c, 0.08, 1319, 0.3, { type: "square", vol: 0.06 }); },
   // 상점에서 샀을 때
   buy: (c) => { notes(c, [784, 988, 1175, 1568], 0.07, { type: "square", vol: 0.05 }); },
+  // 아침 8:25 알림 "딩동댕동" 두 번
+  alarm: (c) => [0, 1.5].forEach((at) => [1047, 784, 880, 523].forEach((fq, i) => tone(c, at + i * 0.32, fq, 0.6, { type: "triangle", vol: 0.22 }))),
 };
 
 // 칙 소리: 높은 음역만 남긴 짧은 잡음
@@ -2015,10 +2027,18 @@ function streakHint() {
   const left = next - n;
   return (n ? `🔥 ${n}일 연속!` : "🔥 연속 기록 없음") + ` · ${left}일 더 하면 +${STREAK_BONUS(next) / 60}시간 보너스`;
 }
+// v0.37.0: 아침 할 일은 아이마다 따로 체크한다 (id: "<아이>_m1"). 방과후·저녁은 함께.
+// 아이 이름은 코드(공개 저장소)에 적지 않고 황금 열쇠 메뉴에서 입력한다 (state.kidNames, 이 기기에만 저장)
+const KIDS = ["k1", "k2"];
+const KID_DEFAULT = ["첫째", "둘째"];
+const kidName = (k) => (state.kidNames || [])[KIDS.indexOf(k)] || KID_DEFAULT[KIDS.indexOf(k)];
+const kidNames = () => KIDS.map(kidName);
+const MORNING_TASKS = [ // [id, 할 일, 아이콘]
+  ["m1", "스스로 일어나기", "⏰"], ["m4", "영양제 챙겨먹기", "💊"], ["m6", "밥 잘먹기", "🍚"],
+  ["m7", "세수&이닦기", "🪥"], ["m2", "옷 바르게 갈아입기", "👕"], ["m5", "학원가방 챙기기", "🎒"]];
+const kidIds = (k) => MORNING_TASKS.map(([id]) => `${k}_${id}`);
 const CHECKLIST = [
-  { title: "🌅 아침", items: [
-    ["m1", "스스로 빠르게 일어나기"], ["m2", "옷 바르게 갈아입기"], ["m3", "아침 연산 눈높이 \"조용히\""],
-    ["m4", "영양제 챙겨먹기"], ["m5", "학원가방 챙기기"]] },
+  { title: "🌅 아침", items: KIDS.flatMap((k) => MORNING_TASKS.map(([id, text, icon]) => [`${k}_${id}`, text, "", k, icon])) },
   { title: "🏫 방과후", items: [
     ["a1", "책가방, 학원가방 정리 및 미리 싸기"], ["a2", "학교숙제 먼저!!"], ["a3", "오자마자 바로 손씻기"]] },
   { title: "🌙 저녁", items: [
@@ -2031,6 +2051,29 @@ function checkToday() {
   if (state.checkDay !== today()) { state.checkDay = today(); state.checks = []; state.checkDone = false; }
 }
 const checkCount = () => CHECK_IDS.filter((id) => state.checks.includes(id)).length;
+function chkButton(id, text, note, icon) {
+  const on = state.checks.includes(id);
+  const b = document.createElement("button");
+  b.className = "chk" + (on ? " on" : "");
+  b.innerHTML = `<span class="box">${on ? "✔" : ""}</span><span></span>`;
+  b.lastChild.textContent = text;
+  if (note) { const sm = document.createElement("small"); sm.textContent = note; b.lastChild.appendChild(sm); }
+  // 아이콘이 있으면 둥근 네모 타일: 위에 아이콘, 아래에 글자, 체크 표시는 모서리에
+  if (icon) { b.classList.add("tile"); const ic = document.createElement("span"); ic.className = "ico"; ic.textContent = icon; b.insertBefore(ic, b.lastChild); }
+  b.addEventListener("click", () => toggleCheck(id));
+  return b;
+}
+function tileGrid() {
+  const g = document.createElement("div");
+  g.className = "tile-grid";
+  return g;
+}
+function kidHead(name, extra) {
+  const h = document.createElement("h4");
+  h.className = "kid-head";
+  h.textContent = `🧒 ${name}` + (extra || "");
+  return h;
+}
 function renderCheckBtn() {
   checkToday();
   $("checkLeft").textContent = state.checkDone ? "🎉 오늘 완료! 성장 6시간 빨라졌어요" : `${checkCount()} / ${CHECK_IDS.length}`;
@@ -2046,15 +2089,10 @@ function renderCheck(msg) {
     const h = document.createElement("h3");
     h.textContent = g.title;
     col.appendChild(h);
-    for (const [id, text, note] of g.items) {
-      const on = state.checks.includes(id);
-      const b = document.createElement("button");
-      b.className = "chk" + (on ? " on" : "");
-      b.innerHTML = `<span class="box">${on ? "✔" : ""}</span><span></span>`;
-      b.lastChild.textContent = text;
-      if (note) { const sm = document.createElement("small"); sm.textContent = note; b.lastChild.appendChild(sm); }
-      b.addEventListener("click", () => toggleCheck(id));
-      col.appendChild(b);
+    let kid = "", grid = null;
+    for (const [id, text, note, who, icon] of g.items) {
+      if (who && who !== kid) { kid = who; col.appendChild(kidHead(kidName(who))); grid = tileGrid(); col.appendChild(grid); }
+      (who ? grid : col).appendChild(chkButton(id, text, note, icon));
     }
   }
   const n = checkCount();
@@ -2073,8 +2111,11 @@ function toggleCheck(id) {
   sfx("tap");
   let msg;
   if (!state.checkDone && checkCount() === CHECK_IDS.length) msg = giveCheckReward();
+  const healed = healIfAfterSchoolDone();
+  if (healed && msg === undefined) msg = healed;
   save();
   renderCheck(msg);
+  if (!$("morningPanel").hidden) renderMorning();
 }
 function giveCheckReward() {
   tick();
@@ -2115,6 +2156,172 @@ $("checkClose").addEventListener("click", closeCheck);
 $("checkDone").addEventListener("click", closeCheck);
 window.checkReady = true; // render()가 이 부분이 준비된 뒤에만 버튼 글씨를 그리게
 renderCheckBtn();
+
+// ---- 아침 등교 준비 점검 (v0.37.0) ----
+// 학교 가는 날(평일, 공휴일 빼고) 8:25에 알림음 + 목소리로 물어보고 아침 할 일 창을 띄운다.
+// 8:30에 아이 둘 다 아침 할 일(🌅 6개씩)을 다 했는지 본다.
+//   둘 다 했으면: 행복 +20 · 한 명당 코인. 한 명이라도 못 했으면: 그날은 아파서(시무룩) 자라지 않는다.
+//   방과후 할 일 3개를 다 체크하면 낫는다. 날짜가 바뀌어도 낫는다.
+// 그 시간에 게임이 꺼져 있었으면 다음에 켤 때 그때까지 체크한 것으로 본다.
+// 화면이 꺼지면 브라우저가 게임을 멈추니까, 알림을 받으려면 화면을 켜 둬야 한다 (아래 Wake Lock).
+const MORNING_ASK = 8 * 60 + 25, MORNING_DUE = 8 * 60 + 30, MORNING_COINS = 5;
+const MORNING_IDS = CHECKLIST[0].items.map((i) => i[0]);
+const AFTER_IDS = CHECKLIST[1].items.map((i) => i[0]);
+const MORNING_ASK_TEXT = "얘들아, 아침 등교 준비는 잘했니?";
+let morningAsked = "", morningShown = "", morningPreview = false;
+// 테스트: 주소에 ?alarm=23:45 를 붙이면 그 시각에 묻고 5분 뒤에 판정한다 (요일·이미 판정한 날 상관없이 한 번)
+const ALARM_TEST = (() => { const m = /^(\d{1,2}):(\d{2})$/.exec(params.get("alarm") || ""); return m ? +m[1] * 60 + +m[2] : null; })();
+let alarmTestDone = false;
+const askMin = () => (ALARM_TEST ?? MORNING_ASK), dueMin = () => askMin() + 5;
+const dueText = () => `${Math.floor(dueMin() / 60)}시 ${dueMin() % 60}분`;
+
+function sickNow() { return state.sickDay === today(); }
+const schoolDay = (d = new Date()) => d.getDay() >= 1 && d.getDay() <= 5 && !HOLIDAYS.has(ymd(d));
+const morningLeft = () => MORNING_IDS.filter((id) => !state.checks.includes(id)).length;
+const kidLeft = (k) => kidIds(k).filter((id) => !state.checks.includes(id)).length;
+// 부를 때 이름: 받침 있으면 "민준이", 없으면 "지우"
+const callName = (nm) => nm + josa(nm, "이", "");
+// "민준이가" / "지우랑 민준이가"
+const whoSubj = (names) => {
+  const cs = names.map(callName), last = cs.pop();
+  return (cs.length ? cs.map((c) => c + josa(c, "이랑", "랑")).join(" ") + " " : "") + last + josa(last, "이", "가");
+};
+
+function speakKo(text) {
+  if (!canSpeak) return;
+  window.speechSynthesis.cancel();
+  utter(text, "ko-KR", 0.95);
+}
+// 알림음은 소리 끔(🔇)이어도 울린다 (어른이 정한 알림이라서)
+function morningAlarm(text) {
+  const c = audioCtx();
+  if (c) SYNTH.alarm(c);
+  setTimeout(() => speakKo(text), c ? 2900 : 0);
+}
+
+function healIfAfterSchoolDone() {
+  if (!sickNow() || !AFTER_IDS.every((id) => state.checks.includes(id))) return undefined;
+  state.sickDay = "";
+  state.happy = clamp(state.happy + 10);
+  sfx("yay");
+  checkSay = "방과후 할 일을 다 해서 기운을 차렸어요! 고마워요 💛";
+  return "💊 방과후 할 일 완료! 게코가 다 나았어요";
+}
+
+function morningTick() {
+  checkToday();
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  if (ALARM_TEST !== null ? alarmTestDone || m >= dueMin() + 10 : !schoolDay(d) || state.morningDay === today()) return;
+  if (m < askMin()) return;
+  if (m >= dueMin()) {
+    if (!$("morningPanel").hidden) closeMorning(true);
+    // 이 기능이 처음 생긴 날 8:25에 물어보지 못하고 8:30이 지나서 열었으면 봐준다
+    if (ALARM_TEST === null && !state.morningDay && morningAsked !== today()) { state.morningDay = today(); state.morningOk = true; save(); return; }
+    judgeMorning(m < dueMin() + 10);
+    return;
+  }
+  if (morningAsked !== today()) { morningAsked = today(); morningAlarm(MORNING_ASK_TEXT); }
+  // 다른 창(수학 미션 등)이 열려 있으면 닫힌 뒤에 띄운다
+  if (morningShown !== today() && !busy) { morningShown = today(); openMorning(false); }
+}
+
+// live: 8:30 무렵에 게임이 켜져 있었으면 결과를 목소리로도 알려 준다
+function judgeMorning(live) {
+  checkToday();
+  const ok = morningLeft() === 0, nm = state.name;
+  const missed = KIDS.filter((k) => kidLeft(k) > 0).map(kidName);
+  state.morningDay = today();
+  state.morningOk = ok;
+  alarmTestDone = true;
+  let text, voice;
+  if (ok) {
+    state.happy = clamp(state.happy + 20);
+    earnCoins(MORNING_COINS * KIDS.length);
+    sfx("yay");
+    text = `${whoSubj(kidNames())} 둘 다 아침 준비 최고! ${nm}${josa(nm, "이", "가")} 신났어요 🎒 학교 잘 다녀와요!`;
+    voice = `${kidNames().map(callName).join(", ")}, 둘 다 잘했어요! 학교 잘 다녀와요!`;
+  } else {
+    state.sickDay = today();
+    state.happy = clamp(state.happy - 20);
+    sfx("nope");
+    text = `${whoSubj(missed)} 아침 할 일을 다 못 해서 ${nm}${josa(nm, "이", "가")} 시무룩해졌어요 🤒 방과후 할 일 3개를 하면 나아요`;
+    voice = `${whoSubj(missed)} 아침 할 일을 다 못 했네요. ${nm}${josa(nm, "이", "가")} 시무룩해졌어요.`;
+  }
+  save();
+  render();
+  say(text);
+  if (live) speakKo(voice);
+}
+
+function renderMorning() {
+  checkToday();
+  const box = $("morningList");
+  box.innerHTML = "";
+  for (const k of KIDS) { // 아이마다 한 칸씩 나란히
+    const nm = kidName(k);
+    const col = document.createElement("div");
+    col.className = "chk-col";
+    const left = kidLeft(k);
+    col.appendChild(kidHead(nm, left ? ` · ${left}개 남음` : " · 다 했어요 🎉"));
+    const grid = tileGrid();
+    for (const [id, text, icon] of MORNING_TASKS) grid.appendChild(chkButton(`${k}_${id}`, text, "", icon));
+    col.appendChild(grid);
+    box.appendChild(col);
+  }
+  const left = morningLeft(), m = new Date().getHours() * 60 + new Date().getMinutes();
+  const mins = dueMin() - m;
+  const missed = KIDS.filter((k) => kidLeft(k) > 0).map(kidName);
+  $("morningMsg").textContent = left === 0 ? "🎉 둘 다 다 했어요! 출발 버튼을 눌러요"
+    : `${whoSubj(missed)} 아직 남았어요! 둘 다 해야 게코가 건강해요` + (!morningPreview && mins > 0 && mins <= 5 ? ` · ${dueText()}까지 ${mins}분` : "");
+  $("morningGo").textContent = left === 0 ? "🎒 다 했어요! 등교 출발!" : `닫기 (${dueText()}에 확인해요)`;
+}
+function openMorning(preview) {
+  morningPreview = preview;
+  if (busy && !preview) return;
+  busy = true;
+  checkSay = "";
+  renderMorning();
+  $("morningPanel").hidden = false;
+  render();
+}
+// silent: 8:30이 되어 저절로 닫힐 때 (결과는 judgeMorning이 알려 준다)
+function closeMorning(silent) {
+  $("morningPanel").hidden = true;
+  busy = false;
+  render();
+  if (!silent && checkSay) { say(checkSay); checkSay = ""; }
+}
+$("morningGo").addEventListener("click", () => {
+  const done = morningLeft() === 0;
+  closeMorning(morningPreview || done);
+  if (morningPreview) { say("연습 끝! 학교 가는 날 8시 25분에 진짜로 물어볼게요 🌅"); return; }
+  if (done && (ALARM_TEST !== null ? !alarmTestDone : state.morningDay !== today() && schoolDay())) judgeMorning(true);
+});
+
+// 화면 계속 켜 두기 (Screen Wake Lock). 기기마다 따로 정한다. 기본은 켜 둠.
+const WAKE_KEY = "critter-craft-awake";
+let keepAwake = true, wakeLock = null, wakeAsking = false;
+try { keepAwake = localStorage.getItem(WAKE_KEY) !== "0"; } catch (e) {}
+async function updateWake() {
+  if (!("wakeLock" in navigator)) return;
+  if (keepAwake && !document.hidden) {
+    if (wakeLock || wakeAsking) return;
+    wakeAsking = true;
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } catch (e) { /* 배터리 절약 모드 등으로 거절되면 다음 tick에 다시 */ }
+    wakeAsking = false;
+  } else if (wakeLock) {
+    const l = wakeLock;
+    wakeLock = null;
+    l.release().catch(() => {});
+  }
+}
+document.addEventListener("visibilitychange", updateWake);
+setInterval(updateWake, 30000);
+updateWake();
+window.morningReady = true;
 
 // ---- 알 낳기 / 가족 앨범 ----
 // 다 키운 어른은 이름·세대·함께한 기간을 앨범에 남기고, 다음 세대가 알부터 다시 시작한다.
@@ -2520,6 +2727,9 @@ function tryKey() {
 function showKeyMenu() {
   renderReport();
   $("keyCareQuiz").checked = state.careQuiz;
+  $("keyAwake").checked = keepAwake;
+  KIDS.forEach((k, i) => { $("keyKid" + (i + 1)).value = (state.kidNames || [])[i] || ""; $("keyKid" + (i + 1)).placeholder = KID_DEFAULT[i]; });
+  $("keyHeal").hidden = !sickNow();
   const now = stageNo();
   const box = $("keyStages");
   box.innerHTML = "";
@@ -2579,6 +2789,27 @@ $("keyBtn").addEventListener("click", openKey);
 $("keyClose").addEventListener("click", closeKey);
 $("keyDone").addEventListener("click", closeKey);
 $("keyCareQuiz").addEventListener("change", (e) => { state.careQuiz = e.target.checked; save(); });
+$("keyAwake").addEventListener("change", (e) => {
+  keepAwake = e.target.checked;
+  try { localStorage.setItem(WAKE_KEY, keepAwake ? "1" : "0"); } catch (err) {}
+  updateWake();
+});
+KIDS.forEach((k, i) => $("keyKid" + (i + 1)).addEventListener("input", (e) => {
+  state.kidNames[i] = e.target.value.trim().slice(0, 8);
+  save();
+}));
+$("keyMorningTry").addEventListener("click", () => {
+  closeKey();
+  morningAlarm(MORNING_ASK_TEXT);
+  openMorning(true);
+});
+$("keyHeal").addEventListener("click", () => {
+  state.sickDay = "";
+  save();
+  closeKey();
+  sfx("yay");
+  say("다 나았어요! 고마워요 💛");
+});
 $("keyOk").addEventListener("click", tryKey);
 $("keyAns").addEventListener("keydown", (e) => { if (e.key === "Enter") tryKey(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("keyPanel").hidden) closeKey(); });

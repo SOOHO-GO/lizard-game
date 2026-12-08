@@ -140,6 +140,7 @@ h1 { margin: 8px 0 12px; font-size: 1.6rem; color: var(--accent);
 /* 유리를 두드리면 고개를 들고 쳐다본다 */
 #pet.look #petBody { transform: rotate(-3deg); transition: transform .25s ease-out; }
 /* 탈피 직전: 몸이 뿌옇고 하얗게 변한다 */
+#pet.sick #petImg { filter: saturate(.45) brightness(.88) drop-shadow(0 3px 2px #0004); }
 #pet.pale #petImg { filter: saturate(.25) brightness(1.2) contrast(.8) drop-shadow(0 3px 2px #0004); }
 /* 탈피 중: 벽에 몸을 비빈다 */
 #pet.rubbing #petBody { animation: rub .16s ease-in-out infinite alternate; }
@@ -284,6 +285,12 @@ progress::-moz-progress-bar { border-radius: 999px;
 #actions #checkBtn { grid-column: 1 / -1; --top: #5fd08a; --bot: #22a35a; --edge: #16753e; }
 #checkLeft { display: block; font-size: .8rem; opacity: .9; }
 #checkPanel { z-index: 55; }
+#morningPanel { z-index: 58; }
+#morningPanel .m-card { max-width: 760px; }
+#morningTitle { font-size: 1.3rem; }
+#morningMsg { font-weight: bold; color: #e65100; }
+#morningList { display: grid; gap: 10px; text-align: left; }
+.kid-head { margin: 10px 0 6px; font-size: 1rem; color: #e65100; }
 #checkPanel progress { width: 100%; height: 16px; }
 #checkMsg { font-weight: bold; color: #16753e; white-space: pre-line; }
 #checkStreak { margin: 4px 0; padding: 4px 10px; border-radius: 999px; display: inline-block; background: #fff3e0; color: #e65100; font-size: .9rem; font-weight: bold; }
@@ -293,13 +300,25 @@ progress::-moz-progress-bar { border-radius: 999px;
 @media (max-width: 640px) { #checkList { grid-template-columns: 1fr; } }
 #checkPanel .m-big { max-width: 320px; margin-left: auto; margin-right: auto; }
 #checkList h3 { margin: 12px 0 6px; font-size: 1.05rem; color: #5531c9; }
-#checkList .chk { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 6px; padding: 10px 12px; border: 2px solid #d7e8dc;
+#checkList .chk, #morningList .chk { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 6px; padding: 10px 12px; border: 2px solid #d7e8dc;
   border-radius: 14px; background: #fff; font: inherit; font-size: 1rem; text-align: left; color: var(--ink); cursor: pointer; touch-action: manipulation; }
-#checkList .chk .box { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid #9bc5a8; border-radius: 8px;
+#checkList .chk .box, #morningList .chk .box { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid #9bc5a8; border-radius: 8px;
   background: #fff; color: #fff; font-weight: bold; }
-#checkList .chk.on { border-color: #22a35a; background: #eafaf0; }
-#checkList .chk.on .box { border-color: #22a35a; background: #22a35a; }
-#checkList .chk.on span:last-child { color: #16753e; }
+#checkList .chk.on, #morningList .chk.on { border-color: #22a35a; background: #eafaf0; }
+#checkList .chk.on .box, #morningList .chk.on .box { border-color: #22a35a; background: #22a35a; }
+#checkList .chk.on span:last-child, #morningList .chk.on span:last-child { color: #16753e; }
+.chk .ico { flex: none; width: 2.2rem; font-size: 1.9rem; line-height: 1; text-align: center; }
+/* 아침 할 일 타일: 둥근 네모 안에 아이콘, 아래에 글자 */
+.tile-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+#checkList .tile-grid { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 560px) { .tile-grid { grid-template-columns: repeat(3, 1fr); } }
+#checkList .chk.tile, #morningList .chk.tile { position: relative; flex-direction: column; justify-content: center; gap: 6px; margin: 0;
+  min-height: 104px; padding: 14px 6px 10px; border-radius: 20px; text-align: center; font-size: .95rem; line-height: 1.25; word-break: keep-all; }
+#morningList .chk.tile { min-height: 128px; font-size: 1.05rem; }
+.chk.tile .ico { width: auto; font-size: 2.4rem; }
+#morningList .chk.tile .ico { font-size: 3rem; }
+#checkList .chk.tile .box, #morningList .chk.tile .box { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; font-size: .8rem; }
+.chk.tile.on { box-shadow: 0 3px 0 #9fd8b4; }
 #checkList .chk small { display: block; font-size: .8rem; color: #8a7f9e; }
 
 /* ---- 수학 미션 창 ---- */
@@ -589,6 +608,9 @@ footer { margin-top: 16px; display: flex; align-items: center; justify-content: 
 .key-table td:first-child, .key-table th:first-child { text-align: left; }
 .key-table tr.weak td { color: #e65100; font-weight: bold; }
 .key-wrong { margin: 4px 0; padding-left: 18px; font-size: .9rem; columns: 2; }
+.key-kids { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.key-kids label { display: block; font-weight: bold; text-align: left; font-size: .9rem; }
+.key-kids input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 2px solid #ffe082; border-radius: 10px; font: inherit; }
 .key-toggle { display: block; padding: 8px 10px; border-radius: 12px; background: #fff; border: 2px solid #ffe082; font-weight: bold; cursor: pointer; }
 .key-toggle input { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; }
 .key-toggle small { display: block; margin: 2px 0 0 26px; font-weight: normal; color: #6a5a3a; }

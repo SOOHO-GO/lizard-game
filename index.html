@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=0.36.0">
+<link rel="stylesheet" href="style.css?v=0.37.0">
 </head>
 <body>
 <main id="app">
@@ -194,6 +194,16 @@
     </div>
   </div>
 
+  <!-- 아침 등교 준비 점검: 학교 가는 날 8:25에 뜬다 (8:30에 결과) -->
+  <div id="morningPanel" class="m-panel" hidden>
+    <div class="m-card" role="dialog" aria-modal="true" aria-labelledby="morningTitle">
+      <h2 id="morningTitle">🌅 얘들아, 아침 등교 준비는 잘했니?</h2>
+      <p id="morningMsg"></p>
+      <div id="morningList"></div>
+      <button id="morningGo" class="m-big">확인</button>
+    </div>
+  </div>
+
   <!-- 짝 맞추기 놀이 -->
   <div id="matchPanel" class="m-panel" hidden>
     <div class="m-card" role="dialog" aria-modal="true" aria-labelledby="matchTitle">
@@ -364,6 +374,17 @@
         <h3>⚙️ 설정</h3>
         <label class="key-toggle"><input type="checkbox" id="keyCareQuiz"> 돌봄할 때 문제 내기
           <small>밥주기 전엔 곱셈 · 놀아주기 · 청소 · 물 갈기 · 분무 전엔 영어 받아쓰기</small></label>
+        <label class="key-toggle"><input type="checkbox" id="keyAwake"> 📱 화면 계속 켜 두기 (이 기기)
+          <small>화면이 꺼지면 게임이 멈춰서 8:25 아침 알림이 안 울려요. 충전기에 꽂아 두고 켜 두세요</small></label>
+        <h3>🌅 아침 등교 점검</h3>
+        <div class="key-kids">
+          <label>🧒 첫째 이름 <input id="keyKid1" type="text" maxlength="8" autocomplete="off"></label>
+          <label>🧒 둘째 이름 <input id="keyKid2" type="text" maxlength="8" autocomplete="off"></label>
+        </div>
+        <p class="key-hint">학교 가는 날 8:25에 알림음과 목소리로 물어보고, 8:30에 두 아이 모두 아침 할 일 6개씩을 다 했는지 봐요.<br>
+          못 했으면 그날은 시무룩해서 못 자라요 (방과후 할 일 3개를 하면 나아요).</p>
+        <button id="keyMorningTry" class="m-big">🔔 알림 미리 들어 보기</button>
+        <button id="keyHeal" class="m-big" hidden>💊 시무룩한 게코 낫게 해 주기</button>
         <h3>⏩ 성장 단계 건너뛰기</h3>
         <div id="keyStages"></div>
         <button id="keyDone" class="m-big">닫기</button>
@@ -371,9 +392,9 @@
     </div>
   </div>
 
-  <footer><button id="keyBtn" aria-label="황금 열쇠"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M11.5 12H22M18 12v4M21 12v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><small style="opacity:.5">v0.36.0</small></footer>
+  <footer><button id="keyBtn" aria-label="황금 열쇠"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M11.5 12H22M18 12v4M21 12v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><small style="opacity:.5">v0.37.0</small></footer>
 </main>
-<script src="game.js?v=0.36.0"></script>
+<script src="game.js?v=0.37.0"></script>
 <script>
   // 앱처럼 설치 + 인터넷 없이도 실행 (sw.js)
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
