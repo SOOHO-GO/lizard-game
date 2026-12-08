@@ -811,8 +811,14 @@ for (const name of [...Object.keys(SYNTH), "bgm"]) {
   }).catch(() => {});
 }
 
-// 브라우저는 사용자가 화면을 한 번 터치해야 소리를 낼 수 있다
-document.addEventListener("pointerdown", () => { unlocked = true; audioCtx(); updateBgm(); }, { once: true });
+// 브라우저는 사용자가 화면을 한 번 터치해야 소리를 낼 수 있다.
+// v0.37.1: 태블릿이 오디오를 재워 버릴 수 있어서 터치할 때마다 다시 깨운다
+document.addEventListener("pointerdown", () => {
+  const first = !unlocked;
+  unlocked = true;
+  audioCtx();
+  if (first) updateBgm();
+});
 
 function nope(text) {
   sfx("nope");
@@ -2187,10 +2193,14 @@ const whoSubj = (names) => {
   return (cs.length ? cs.map((c) => c + josa(c, "이랑", "랑")).join(" ") + " " : "") + last + josa(last, "이", "가");
 };
 
+// 안드로이드 크롬은 cancel() 바로 뒤에 speak()하면 말을 안 하는 경우가 있어서,
+// 말하는 중일 때만 끊고 잠깐 쉬었다가 말한다.
 function speakKo(text) {
   if (!canSpeak) return;
-  window.speechSynthesis.cancel();
-  utter(text, "ko-KR", 0.95);
+  const ss = window.speechSynthesis;
+  const busySpeaking = ss.speaking || ss.pending;
+  if (busySpeaking) ss.cancel();
+  setTimeout(() => { if (ss.paused) ss.resume(); utter(text, "ko-KR", 0.95); }, busySpeaking ? 250 : 0);
 }
 // 알림음은 소리 끔(🔇)이어도 울린다 (어른이 정한 알림이라서)
 function morningAlarm(text) {
@@ -2198,6 +2208,7 @@ function morningAlarm(text) {
   if (c) SYNTH.alarm(c);
   setTimeout(() => speakKo(text), c ? 2900 : 0);
 }
+$("morningReplay").addEventListener("click", () => morningAlarm(MORNING_ASK_TEXT));
 
 function healIfAfterSchoolDone() {
   if (!sickNow() || !AFTER_IDS.every((id) => state.checks.includes(id))) return undefined;

@@ -288,6 +288,7 @@ progress::-moz-progress-bar { border-radius: 999px;
 #morningPanel { z-index: 58; }
 #morningPanel .m-card { max-width: 760px; }
 #morningTitle { font-size: 1.3rem; }
+.morning-replay { margin: 0 0 6px; padding: 8px 18px; border: 2px solid #ffb74d; border-radius: 999px; background: #fff3e0; color: #e65100; font: inherit; font-weight: bold; font-size: 1rem; cursor: pointer; }
 #morningMsg { font-weight: bold; color: #e65100; }
 #morningList { display: grid; gap: 10px; text-align: left; }
 .kid-head { margin: 10px 0 6px; font-size: 1rem; color: #e65100; }
