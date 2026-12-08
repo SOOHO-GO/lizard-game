@@ -6,6 +6,7 @@ const params = new URLSearchParams(location.search);
 const TEST_SPEED = !params.has("test") ? 1 : Number(params.get("test")) > 1 ? Number(params.get("test")) : 2000;
 const TEST = TEST_SPEED > 1;
 const SAVE_KEY = "critter-craft-v1" + (TEST ? "-test" : "");
+const ALARM_LAST = 23 * 60 + 54; // 아침 알림 시각 최댓값 (판정이 5분 뒤라)
 const MAX_OFFLINE_MIN = 24 * 60; // 오래 자리를 비워도 최대 24시간치만 반영
 const OFFLINE_GAP_MIN = 2;       // 이보다 오래 계산이 멈췄으면 게임을 꺼 둔 것으로 본다
 const OFFLINE_FACTOR = 0.2;      // 꺼 둔 동안은 상태가 0.2배 속도로 줄어든다
@@ -151,7 +152,7 @@ function newState() {
            mathSkill: {}, mathWrong: [], treats: 0, spellWrong: [], checkDay: "", checks: [], checkDone: false, checkStreak: 0, checkLast: "",
            humidity: 45, shedPhase: "none", shedFor: "", shedWet: 0,
            stats: {}, decor: [], decorGot: [], decorSeen: [], coins: 0, upgrades: {},
-           friendLast: {}, morningDay: "", morningOk: false, sickDay: "", kidNames: ["", ""],
+           friendLast: {}, morningDay: "", morningOk: false, sickDay: "", kidNames: ["", ""], alarmMin: 8 * 60 + 25,
            gen: 1, history: [], morph: null, born: now, last: now };
 }
 
@@ -181,6 +182,8 @@ function fromSave(s) {
   if (!st.friendLast || typeof st.friendLast !== "object" || Array.isArray(st.friendLast)) st.friendLast = {};
   delete st.friendDay; delete st.friendCalled;
   if (!Array.isArray(st.kidNames)) st.kidNames = ["", ""];
+  // v0.38.0: 알림 시각(하루 0~1440분). 판정이 5분 뒤라 23:54까지만
+  if (!Number.isInteger(st.alarmMin) || st.alarmMin < 0 || st.alarmMin > ALARM_LAST) st.alarmMin = 8 * 60 + 25;
   return st;
 }
 
@@ -2041,7 +2044,7 @@ const kidName = (k) => (state.kidNames || [])[KIDS.indexOf(k)] || KID_DEFAULT[KI
 const kidNames = () => KIDS.map(kidName);
 const MORNING_TASKS = [ // [id, 할 일, 아이콘]
   ["m1", "스스로 일어나기", "⏰"], ["m4", "영양제 챙겨먹기", "💊"], ["m6", "밥 잘먹기", "🍚"],
-  ["m7", "세수&이닦기", "🪥"], ["m2", "옷 바르게 갈아입기", "👕"], ["m5", "학원가방 챙기기", "🎒"]];
+  ["m7", "세수&이 닦기", "🪥"], ["m2", "옷 바르게 갈아입기", "👕"], ["m5", "학원가방 챙기기", "🎒"]];
 const kidIds = (k) => MORNING_TASKS.map(([id]) => `${k}_${id}`);
 const CHECKLIST = [
   { title: "🌅 아침", items: KIDS.flatMap((k) => MORNING_TASKS.map(([id, text, icon]) => [`${k}_${id}`, text, "", k, icon])) },
@@ -2182,7 +2185,9 @@ let morningAsked = "", morningShown = "", morningPreview = false;
 // 테스트: 주소에 ?alarm=23:45 를 붙이면 그 시각에 묻고 5분 뒤에 판정한다 (요일·이미 판정한 날 상관없이 한 번)
 const ALARM_TEST = (() => { const m = /^(\d{1,2}):(\d{2})$/.exec(params.get("alarm") || ""); return m ? +m[1] * 60 + +m[2] : null; })();
 let alarmTestDone = false;
-const askMin = () => (ALARM_TEST ?? MORNING_ASK), dueMin = () => askMin() + 5;
+// v0.38.0: 알림 시각은 황금 열쇠에서 정한다 (state.alarmMin, 기본 8:25)
+const askMin = () => (ALARM_TEST ?? state.alarmMin ?? MORNING_ASK), dueMin = () => askMin() + 5;
+const hm = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 const dueText = () => `${Math.floor(dueMin() / 60)}시 ${dueMin() % 60}분`;
 
 function sickNow() { return state.sickDay === today(); }
@@ -2310,7 +2315,7 @@ function closeMorning(silent) {
 $("morningGo").addEventListener("click", () => {
   const done = morningLeft() === 0;
   closeMorning(morningPreview || done);
-  if (morningPreview) { say("연습 끝! 학교 가는 날 8시 25분에 진짜로 물어볼게요 🌅"); return; }
+  if (morningPreview) { say(`연습 끝! 학교 가는 날 ${hm(askMin())}에 진짜로 물어볼게요 🌅`); return; }
   if (done && (ALARM_TEST !== null ? !alarmTestDone : state.morningDay !== today() && schoolDay())) judgeMorning(true);
 });
 
@@ -2744,6 +2749,7 @@ function showKeyMenu() {
   renderReport();
   $("keyCareQuiz").checked = state.careQuiz;
   $("keyAwake").checked = keepAwake;
+  renderAlarmTime();
   KIDS.forEach((k, i) => { $("keyKid" + (i + 1)).value = (state.kidNames || [])[i] || ""; $("keyKid" + (i + 1)).placeholder = KID_DEFAULT[i]; });
   $("keyHeal").hidden = !sickNow();
   const now = stageNo();
@@ -2810,6 +2816,21 @@ $("keyAwake").addEventListener("change", (e) => {
   try { localStorage.setItem(WAKE_KEY, keepAwake ? "1" : "0"); } catch (err) {}
   updateWake();
 });
+function renderAlarmTime() {
+  $("keyAlarmH").value = Math.floor(state.alarmMin / 60);
+  $("keyAlarmM").value = String(state.alarmMin % 60).padStart(2, "0");
+  $("keyAlarmInfo").textContent = `⏰ ${hm(state.alarmMin)}에 알림 → ${hm(state.alarmMin + 5)}에 확인해요`;
+}
+function setAlarmTime() {
+  const h = parseInt($("keyAlarmH").value, 10), m = parseInt($("keyAlarmM").value, 10);
+  if (!(h >= 0 && h <= 23 && m >= 0 && m <= 59)) { $("keyAlarmInfo").textContent = "시는 0~23, 분은 0~59로 넣어 주세요"; return; }
+  state.alarmMin = Math.min(h * 60 + m, ALARM_LAST);
+  morningAsked = ""; morningShown = ""; // 오늘 아직 판정 전이면 새 시각에 다시 물어본다
+  save();
+  renderAlarmTime();
+}
+$("keyAlarmH").addEventListener("change", setAlarmTime);
+$("keyAlarmM").addEventListener("change", setAlarmTime);
 KIDS.forEach((k, i) => $("keyKid" + (i + 1)).addEventListener("input", (e) => {
   state.kidNames[i] = e.target.value.trim().slice(0, 8);
   save();

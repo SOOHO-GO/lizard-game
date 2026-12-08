@@ -609,6 +609,9 @@ footer { margin-top: 16px; display: flex; align-items: center; justify-content: 
 .key-table td:first-child, .key-table th:first-child { text-align: left; }
 .key-table tr.weak td { color: #e65100; font-weight: bold; }
 .key-wrong { margin: 4px 0; padding-left: 18px; font-size: .9rem; columns: 2; }
+.key-alarm { margin-bottom: 6px; padding: 8px 10px; border-radius: 12px; background: #fff; border: 2px solid #ffe082; font-weight: bold; text-align: left; }
+.key-alarm input { width: 4.2em; padding: 6px 8px; border: 2px solid #ffe082; border-radius: 10px; font: inherit; text-align: center; }
+.key-alarm small { display: block; margin-top: 4px; font-weight: normal; color: #6a5a3a; }
 .key-kids { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
 .key-kids label { display: block; font-weight: bold; text-align: left; font-size: .9rem; }
 .key-kids input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 2px solid #ffe082; border-radius: 10px; font: inherit; }
