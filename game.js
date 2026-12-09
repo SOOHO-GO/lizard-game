@@ -6,7 +6,8 @@ const params = new URLSearchParams(location.search);
 const TEST_SPEED = !params.has("test") ? 1 : Number(params.get("test")) > 1 ? Number(params.get("test")) : 2000;
 const TEST = TEST_SPEED > 1;
 const SAVE_KEY = "critter-craft-v1" + (TEST ? "-test" : "");
-const ALARM_LAST = 23 * 60 + 54; // 아침 알림 시각 최댓값 (판정이 5분 뒤라)
+const MORNING_WINDOW = 15; // v0.41.0: 아침 알림 뒤 15분 안에 체크 (예전엔 5분)
+const ALARM_LAST = 23 * 60 + 59 - MORNING_WINDOW; // 아침 알림 시각 최댓값 (판정이 같은 날 안에 오게)
 const MAX_OFFLINE_MIN = 24 * 60; // 오래 자리를 비워도 최대 24시간치만 반영
 const OFFLINE_GAP_MIN = 2;       // 이보다 오래 계산이 멈췄으면 게임을 꺼 둔 것으로 본다
 const OFFLINE_FACTOR = 0.2;      // 꺼 둔 동안은 상태가 0.2배 속도로 줄어든다
@@ -152,7 +153,7 @@ function newState() {
            mathSkill: {}, mathWrong: [], treats: 0, spellWrong: [], checkDay: "", checks: [], checkDone: false, checkStreak: 0, checkLast: "",
            humidity: 45, shedPhase: "none", shedFor: "", shedWet: 0,
            stats: {}, decor: [], decorGot: [], decorSeen: [], coins: 0, upgrades: {},
-           friendLast: {}, morningDay: "", morningOk: false, sickDay: "", kidNames: ["", ""], alarmMin: 8 * 60 + 25,
+           friendLast: {}, morningDay: "", morningOk: false, sickDay: "", kidNames: ["", ""], alarmMin: 8 * 60 + 25, morphReroll: 1,
            gen: 1, history: [], morph: null, born: now, last: now };
 }
 
@@ -182,7 +183,8 @@ function fromSave(s) {
   if (!st.friendLast || typeof st.friendLast !== "object" || Array.isArray(st.friendLast)) st.friendLast = {};
   delete st.friendDay; delete st.friendCalled;
   if (!Array.isArray(st.kidNames)) st.kidNames = ["", ""];
-  // v0.38.0: 알림 시각(하루 0~1440분). 판정이 5분 뒤라 23:54까지만
+  if (!("morphReroll" in s)) st.morphReroll = 0; // v0.41.0 이전 저장본: 지금 게코를 한 번 다른 모프로
+  // v0.38.0: 알림 시각(하루 0~1440분). 판정이 MORNING_WINDOW분 뒤라 그만큼 일찍까지만
   if (!Number.isInteger(st.alarmMin) || st.alarmMin < 0 || st.alarmMin > ALARM_LAST) st.alarmMin = 8 * 60 + 25;
   return st;
 }
@@ -345,10 +347,33 @@ function tick() {
 }
 
 // 알에서 깨어났는데 모프가 아직 없으면 랜덤으로 정한다. 정해졌으면 true
+// v0.41.0: 예전에 키운 적 없는 모프 중에서 고른다 (다 키워 봤으면 바로 앞 세대만 빼고)
+function freshMorph(avoid = []) {
+  const seen = new Set(state.history.map((h) => morphOf(h.morph).key).concat(avoid));
+  let pool = MORPHS.filter((m) => !seen.has(m.key));
+  if (!pool.length) {
+    const last = state.history.length ? morphOf(state.history[state.history.length - 1].morph).key : "";
+    pool = MORPHS.filter((m) => m.key !== last && !avoid.includes(m.key));
+  }
+  if (!pool.length) pool = MORPHS;
+  return pool[Math.floor(Math.random() * pool.length)].key;
+}
 function pickMorph() {
   if (state.morph || stage().key === "egg") return false;
-  state.morph = MORPHS[Math.floor(Math.random() * MORPHS.length)].key;
+  state.morph = freshMorph();
   return true;
+}
+// v0.41.0: 지금 키우는 게코를 한 번만 다른 모프로 바꿔 준다 (state.morphReroll로 한 번만)
+function rerollMorphOnce() {
+  if (state.morphReroll || !state.morph || stage().key === "egg") return;
+  const before = state.morph;
+  state.morph = freshMorph([before]);
+  state.morphReroll = 1;
+  shownKey = "";
+  save();
+  render();
+  sfx("grow");
+  say(`✨ 짜잔! ${state.name}${josa(state.name, "이", "가")} ${morphOf(state.morph).name} 모프로 변신했어요!`);
 }
 // 자랐을 때 말풍선. 알에서 깨어났으면 어떤 모프인지도 알려 준다.
 // 처음 만난 모프면 도감에 새로 올라갔다고 알려 준다.
@@ -2229,7 +2254,7 @@ renderCheckBtn();
 //   방과후 할 일 3개를 다 체크하면 낫는다. 날짜가 바뀌어도 낫는다.
 // 그 시간에 게임이 꺼져 있었으면 다음에 켤 때 그때까지 체크한 것으로 본다.
 // 화면이 꺼지면 브라우저가 게임을 멈추니까, 알림을 받으려면 화면을 켜 둬야 한다 (아래 Wake Lock).
-const MORNING_ASK = 8 * 60 + 25, MORNING_DUE = 8 * 60 + 30, MORNING_COINS = 5;
+const MORNING_ASK = 8 * 60 + 25, MORNING_COINS = 5;
 const MORNING_IDS = CHECKLIST[0].items.map((i) => i[0]);
 const AFTER_IDS = CHECKLIST[1].items.map((i) => i[0]);
 // 이름을 입력했으면 "지우야, 민준아, ..." 하고 부른다 (받침 있으면 아, 없으면 야). 안 했으면 "얘들아"
@@ -2241,11 +2266,11 @@ const callKids = () => {
 const askText = () => `${callKids()}, 아침 등교 준비는 잘했어? 우리 체크해보자!`;
 const ALARM_MS = 6000; // 알림 멜로디 길이 (끝나고 말한다)
 let morningAsked = "", morningShown = "", morningPreview = false;
-// 테스트: 주소에 ?alarm=23:45 를 붙이면 그 시각에 묻고 5분 뒤에 판정한다 (요일·이미 판정한 날 상관없이 한 번)
+// 테스트: 주소에 ?alarm=23:45 를 붙이면 그 시각에 묻고 MORNING_WINDOW분 뒤에 판정한다 (요일·이미 판정한 날 상관없이 한 번)
 const ALARM_TEST = (() => { const m = /^(\d{1,2}):(\d{2})$/.exec(params.get("alarm") || ""); return m ? +m[1] * 60 + +m[2] : null; })();
 let alarmTestDone = false;
 // v0.38.0: 알림 시각은 황금 열쇠에서 정한다 (state.alarmMin, 기본 8:25)
-const askMin = () => (ALARM_TEST ?? state.alarmMin ?? MORNING_ASK), dueMin = () => askMin() + 5;
+const askMin = () => (ALARM_TEST ?? state.alarmMin ?? MORNING_ASK), dueMin = () => askMin() + MORNING_WINDOW;
 const hm = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 const dueText = () => `${Math.floor(dueMin() / 60)}시 ${dueMin() % 60}분`;
 
@@ -2335,9 +2360,9 @@ function judgeMorning(live) {
 // Today CheckList 아침 칸 위에 보여 줄 오늘 아침 점검 결과
 function morningResultText() {
   if (state.morningDay !== today()) return "";
-  if (state.morningOk) return `✅ ${hm(askMin() + 5)} 아침 점검 통과! 오늘 하루도 화이팅!`;
+  if (state.morningOk) return `✅ ${hm(dueMin())} 아침 점검 통과! 오늘 하루도 화이팅!`;
   const missed = KIDS.filter((k) => kidLeft(k) > 0).map(kidName);
-  return `🤒 ${hm(askMin() + 5)} 아침 점검 때 다 못 했어요` + (missed.length ? ` (${missed.join(", ")})` : "");
+  return `🤒 ${hm(dueMin())} 아침 점검 때 다 못 했어요` + (missed.length ? ` (${missed.join(", ")})` : "");
 }
 function renderMorning() {
   checkToday();
@@ -2359,7 +2384,7 @@ function renderMorning() {
   const mins = dueMin() - m;
   const missed = KIDS.filter((k) => kidLeft(k) > 0).map(kidName);
   $("morningMsg").textContent = left === 0 ? "🎉 둘 다 다 했어요! 출발 버튼을 눌러요"
-    : `${whoSubj(missed)} 아직 남았어요! 둘 다 해야 게코가 건강해요` + (!morningPreview && mins > 0 && mins <= 5 ? ` · ${dueText()}까지 ${mins}분` : "");
+    : `${whoSubj(missed)} 아직 남았어요! 둘 다 해야 게코가 건강해요` + (!morningPreview && mins > 0 && mins <= MORNING_WINDOW ? ` · ${dueText()}까지 ${mins}분` : "");
   $("morningGo").textContent = left === 0 ? "🎒 다 했어요! 등교 출발!" : `닫기 (${dueText()}에 확인해요)`;
 }
 function openMorning(preview) {
@@ -2431,6 +2456,11 @@ function layEgg() {
     stats: state.stats, decor: state.decor, decorGot: state.decorGot, decorSeen: state.decorSeen, // 꾸민 사육장은 그대로
     coins: state.coins, upgrades: state.upgrades, // 코인과 업그레이드한 사육장도 그대로
     friendLast: state.friendLast, // 친구 쿨타임도 그대로
+    // v0.41.0: 어른 설정 · 오늘 체크리스트 · 연속 기록 · 학습 기록도 그대로 (예전엔 알을 낳으면 처음으로 돌아갔다)
+    careQuiz: state.careQuiz, mathLog: state.mathLog, spellWrong: state.spellWrong,
+    kidNames: state.kidNames, alarmMin: state.alarmMin, morningDay: state.morningDay, morningOk: state.morningOk,
+    checkDay: state.checkDay, checks: state.checks, checkDone: state.checkDone, checkStreak: state.checkStreak, checkLast: state.checkLast,
+    morphReroll: 1,
   };
   state = Object.assign(newState(), keep);
   save();
@@ -2485,7 +2515,7 @@ function dexFound() {
   return found;
 }
 
-const DEX_HINT = "알에서 어떤 게코가 나올지 몰라요! 만난 게코는 도감에 기록돼요. 예전에 키운 게코는 🎈 놀러 오라고 부를 수 있어요.";
+const DEX_HINT = "알에서는 아직 키워 본 적 없는 게코가 나와요! 만난 게코는 도감에 기록돼요. 예전에 키운 게코는 🎈 놀러 오라고 부를 수 있어요.";
 function renderDex() {
   const found = dexFound(), list = $("dexList");
   $("dexHint").textContent = DEX_HINT;
@@ -2885,7 +2915,7 @@ $("keyAwake").addEventListener("change", (e) => {
 function renderAlarmTime() {
   $("keyAlarmH").value = Math.floor(state.alarmMin / 60);
   $("keyAlarmM").value = String(state.alarmMin % 60).padStart(2, "0");
-  $("keyAlarmInfo").textContent = `⏰ ${hm(state.alarmMin)}에 알림 → ${hm(state.alarmMin + 5)}에 확인해요`;
+  $("keyAlarmInfo").textContent = `⏰ ${hm(state.alarmMin)}에 알림 → ${hm(state.alarmMin + MORNING_WINDOW)}에 확인해요`;
 }
 function setAlarmTime() {
   const h = parseInt($("keyAlarmH").value, 10), m = parseInt($("keyAlarmM").value, 10);
@@ -4179,4 +4209,5 @@ loadFromServer().then(() => {
   if (!serverReady && !noServer) setInterval(() => { if (!serverReady && !noServer) loadFromServer(); }, 15000);
   renderDecor(); // 서버에서 불러온 꾸미기 반영
   tick();
+  rerollMorphOnce();
 });

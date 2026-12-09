@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=0.40.0">
+<link rel="stylesheet" href="style.css?v=0.41.0">
 </head>
 <body>
 <main id="app">
@@ -194,7 +194,7 @@
     </div>
   </div>
 
-  <!-- 아침 등교 준비 점검: 학교 가는 날 정한 시각(기본 8:25)에 뜬다 (5분 뒤에 결과) -->
+  <!-- 아침 등교 준비 점검: 학교 가는 날 정한 시각(기본 8:25)에 뜬다 (15분 뒤에 결과) -->
   <div id="morningPanel" class="m-panel" hidden>
     <div class="m-card" role="dialog" aria-modal="true" aria-labelledby="morningTitle">
       <h2 id="morningTitle">🌅 얘들아, 아침 등교 준비는 잘했어? 우리 체크해보자!</h2>
@@ -388,7 +388,7 @@
             <input id="keyAlarmM" type="number" min="0" max="59" inputmode="numeric" aria-label="분"> 분</label>
           <small id="keyAlarmInfo"></small>
         </div>
-        <p class="key-hint">학교 가는 날 정한 시각에 알림음과 목소리로 물어보고, 5분 뒤에 두 아이 모두 아침 할 일 6개씩을 다 했는지 봐요.<br>
+        <p class="key-hint">학교 가는 날 정한 시각에 알림음과 목소리로 물어보고, 15분 뒤에 두 아이 모두 아침 할 일 6개씩을 다 했는지 봐요.<br>
           못 했으면 그날은 시무룩해서 못 자라요 (방과후 할 일 3개를 하면 나아요).</p>
         <button id="keyMorningTry" class="m-big">🔔 알림 미리 들어 보기</button>
         <button id="keyHeal" class="m-big" hidden>💊 시무룩한 게코 낫게 해 주기</button>
@@ -399,9 +399,9 @@
     </div>
   </div>
 
-  <footer><button id="keyBtn" aria-label="황금 열쇠"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M11.5 12H22M18 12v4M21 12v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><small style="opacity:.5">v0.40.0</small></footer>
+  <footer><button id="keyBtn" aria-label="황금 열쇠"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M11.5 12H22M18 12v4M21 12v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><small style="opacity:.5">v0.41.0</small></footer>
 </main>
-<script src="game.js?v=0.40.0"></script>
+<script src="game.js?v=0.41.0"></script>
 <script>
   // 앱처럼 설치 + 인터넷 없이도 실행 (sw.js)
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
